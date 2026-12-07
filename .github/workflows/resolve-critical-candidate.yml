@@ -1,0 +1,57 @@
+name: Isolated dependency resolution
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/resolve-critical-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: form-data
+            target: form-data
+          - id: webpack
+            target: webpack
+          - id: babel-traverse
+            target: '@babel/traverse'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Resolve within existing ranges
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          case "$TARGET" in
+            form-data|webpack|@babel/traverse) ;;
+            *) exit 1 ;;
+          esac
+          npm update "$TARGET" --package-lock-only --ignore-scripts --no-audit --no-fund --lockfile-version=1
+          git diff --exit-code -- package.json
+          test "$(node -p "require('./package-lock.json').lockfileVersion")" = 1
+          git diff --stat -- package-lock.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          path: package-lock.json
+          name: candidate-${{ matrix.id }}
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify clean install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check resolved dependency
+        env:
+          TARGET: ${{ matrix.target }}
+        run: npm ls "$TARGET" --all
+      - run: npm test -- --watchAll=false --runInBand
+      - run: npm run build
+        env:
+          CI: 'false'
