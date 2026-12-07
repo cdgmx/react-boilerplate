@@ -48,11 +48,16 @@ try {
     await page.getByPlaceholder('Email', { exact: true }).fill(fixture.email);
     await page.getByPlaceholder('Password', { exact: true }).fill('fixture-only-password');
     await page.locator('form.signin-form button[type=submit]').click();
+    const registerNotice = page.getByRole('dialog', { name: 'Success' });
+    await expect(registerNotice).toContainText('User registered successfully');
+    await registerNotice.getByRole('button', { name: 'OK' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome to Login' })).toBeVisible();
-    await page.locator('.swal2-confirm').click();
     await page.getByPlaceholder('Email', { exact: true }).fill(fixture.email);
     await page.getByPlaceholder('Password', { exact: true }).fill('fixture-only-password');
     await page.locator('form.signin-form button[type=submit]').click();
+    const loginNotice = page.getByRole('dialog', { name: 'Success' });
+    await expect(loginNotice).toContainText('User logged in successfully');
+    await loginNotice.getByRole('button', { name: 'OK' }).click();
     await expect(landing).toBeVisible();
     assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('userInfo'))), fixture);
     await page.goto(origin + '/users');
