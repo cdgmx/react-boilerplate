@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund --lockfile-version=3
+      - run: git diff --exit-code -- package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: |
           node --input-type=module <<'JS'

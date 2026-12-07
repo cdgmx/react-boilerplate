@@ -1,0 +1,4 @@
+# Bundled third-party assets, not application source.
+src/assets/js/bootstrap.min.js
+src/assets/js/jquery.min.js
+src/assets/js/popper.js
