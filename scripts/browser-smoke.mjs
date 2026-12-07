@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { chromium, expect } from '@playwright/test';
 
 const [origin, mode] = process.argv.slice(2);
@@ -15,6 +18,7 @@ const api = createServer(async (req, res) => {
   if (req.url === '/api/login') res.end(JSON.stringify(fixture));
   else if (req.url === '/api/register') res.end(JSON.stringify({ ok: true }));
   else if (req.url === '/api/users') res.end(JSON.stringify({ users: [fixture] }));
+  else if (req.url === '/api/logout') res.end(JSON.stringify({ ok: true }));
   else { res.statusCode = 404; res.end('{}'); }
 });
 if (mode === 'dev') await new Promise((resolve, reject) => api.listen(8000, '127.0.0.1', resolve).once('error', reject));
@@ -24,9 +28,18 @@ try {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  // Bundled local CSS and assets must work offline. The unchanged CDN
-  // references are tested separately as HTML strings, not contacted here.
-  await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+  // No live CDN request: serve the installed 5.1.3 bytes that match the
+  // application's existing subresource integrity, including Bootstrap's dropdown.
+  const require = createRequire(import.meta.url);
+  const bundle = await readFile(require.resolve('bootstrap/dist/js/bootstrap.bundle.min.js'));
+  assert.equal(createHash('sha384').update(bundle).digest('base64'),
+    'ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => {
+    if (route.request().url() === 'https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js') {
+      return route.fulfill({ body: bundle, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
+    }
+    return route.abort();
+  });
   await page.goto(origin);
   const landing = page.getByRole('heading', { name: 'Welcome to the app' });
   await expect(landing).toBeVisible();
@@ -66,6 +79,21 @@ try {
     assert.ok(requests.some(r => r.path === '/api/register' && r.method === 'POST' && r.body.name === fixture.name));
     assert.ok(requests.some(r => r.path === '/api/login' && r.method === 'POST' && r.body.email === fixture.email));
     assert.ok(requests.some(r => r.path === '/api/users' && r.method === 'GET' && r.auth === 'Bearer ' + fixture.token));
+
+    await page.locator('#dropdown09').click();
+    await page.getByRole('link', { name: 'Logout', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    const logoutNotice = page.getByRole('dialog', { name: /logged out!/i });
+    await expect(logoutNotice).toBeVisible();
+    await logoutNotice.getByRole('button', { name: 'OK' }).click();
+    await expect(landing).toBeVisible();
+    assert.equal(await page.evaluate(() => localStorage.getItem('userInfo')), null);
+    assert.ok(requests.some(r => r.path === '/api/logout' && r.method === 'POST' && r.auth === 'Bearer ' + fixture.token));
+    const usersBefore = requests.filter(r => r.path === '/api/users').length;
+    await page.goto(origin + '/users');
+    await expect(landing).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    assert.equal(requests.filter(r => r.path === '/api/users').length, usersBefore);
   } else {
     await page.goto(origin + '/login');
     await expect(page.getByRole('heading', { name: 'Welcome to Login' })).toBeVisible();
