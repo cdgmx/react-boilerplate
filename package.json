@@ -48,17 +48,18 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "devDependencies": {
+    "@babel/core": "7.29.17",
     "@playwright/test": "1.65.2",
     "@vitejs/plugin-legacy": "8.2.4",
     "@vitejs/plugin-react": "6.3.1",
     "eslint": "8.57.1",
     "eslint-config-react-app": "7.0.1",
     "jsdom": "31.0.1",
+    "postcss-flexbugs-fixes": "5.0.2",
+    "postcss-normalize": "10.0.1",
+    "postcss-preset-env": "7.3.1",
     "terser": "5.51.4",
     "vite": "8.4.1",
-    "vitest": "5.1.2",
-    "postcss-flexbugs-fixes": "5.0.2",
-    "postcss-preset-env": "7.3.1",
-    "postcss-normalize": "10.0.1"
+    "vitest": "5.1.2"
   }
 }
