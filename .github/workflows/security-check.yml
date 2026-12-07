@@ -15,6 +15,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Verify retired dev server dependencies stay out of the lockfile
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json'));
+          for (const n of Object.keys(lock.packages)) assert.ok(!/(^|\/)(react-scripts|webpack-dev-server|sockjs|websocket-driver)$/.test(n), n);
+          JS
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test -- --run
       - run: npm run build
